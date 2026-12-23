@@ -28,8 +28,10 @@
       background-color: #000000;
       color: #ffffff;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      overscroll-behavior: none;
       overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       -webkit-text-size-adjust: 100%;
     }
 
@@ -190,30 +192,17 @@
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    @keyframes nftCardIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
     .nft-card {
-      animation: nftCardIn 0.28s ease-out both;
+      contain: layout style;
     }
 
     .nft-preview {
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
       transform: translateZ(0);
-      transition: transform 0.15s ease;
     }
 
-    .nft-preview:hover,
     .nft-preview:active {
-      transform: scale(0.97) translateZ(0);
+      opacity: 0.88;
     }
 
     .nft-model-wrap {
@@ -244,7 +233,7 @@
     .nft-lottie-box canvas {
       width: 100% !important;
       height: 100% !important;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
     }
 
@@ -724,21 +713,6 @@
     // NFT Mock Items with colorful vibrant backgrounds across ALL Telegram gift collections
     const NFT_ITEMS = buildNftCatalog();
 
-    const USERNAMES = [
-      { handle: '@wertix', price: 14500, tag: 'Короткий · 6 букв' },
-      { handle: '@starbuy', price: 8900, tag: 'Магазин · 7 букв' },
-      { handle: '@nftking', price: 22400, tag: 'Коллекционный' },
-      { handle: '@tgdrop', price: 5400, tag: 'Краткий · 6 букв' },
-      { handle: '@snoopclub', price: 11200, tag: 'Тематический' },
-    ];
-
-    const NUMBERS = [
-      { num: '+888 0123 4567', price: 32900, tag: 'Последовательный' },
-      { num: '+888 8800 1122', price: 48500, tag: 'Красивый паттерн' },
-      { num: '+888 4501 9980', price: 19400, tag: 'Случайный номер' },
-      { num: '+888 7770 0042', price: 61000, tag: 'Редкий' },
-    ];
-
     // App State
     const state = {
       activeNav: 'market',
@@ -848,21 +822,37 @@
       `;
     }
 
-    function getAnimatedModelSvg(item) {
+    function getAnimatedModelSvg(item, enableLottie = false) {
       const slug = getGiftSlug(item.collection);
       const lottieUrl = `https://nft.fragment.com/gift/${slug}-${item.id}.lottie.json`;
       const fallbackImgUrl = `https://nft.fragment.com/gift/${slug}-${item.id}.medium.jpg`;
       return `
-        <div class="nft-model-wrap" data-nft-id="${item.id}" data-slug="${slug}" data-lottie-url="${lottieUrl}" data-img-url="${fallbackImgUrl}">
+        <div class="nft-model-wrap" data-nft-id="${item.id}" data-slug="${slug}" data-lottie-url="${lottieUrl}" data-img-url="${fallbackImgUrl}" data-enable-lottie="${enableLottie ? '1' : '0'}">
           <div class="nft-lottie-box">${getFallbackBadgeSvg(item)}</div>
         </div>
       `;
     }
-
-    // Реестр активных Lottie-анимаций
+    // Реестр активных Lottie-анимаций и кэш JSON-данных
     let activeLotties = [];
+    let modalLottie = null;
+    let lottieObserver = null;
+    const lottieDataCache = new Map();
+
+    function clearModalLottie() {
+      if (modalLottie) {
+        try {
+          modalLottie.destroy();
+        } catch (e) {}
+        modalLottie = null;
+      }
+    }
 
     function clear3DScenes() {
+      clearModalLottie();
+      if (lottieObserver) {
+        try { lottieObserver.disconnect(); } catch (e) {}
+        lottieObserver = null;
+      }
       activeLotties.forEach(anim => {
         try {
           anim.destroy();
@@ -874,6 +864,8 @@
     function loadFallbackGiftImage(box, slug, id) {
       const img = document.createElement('img');
       img.alt = slug;
+      img.loading = 'lazy';
+      img.decoding = 'async';
       img.className = 'w-full h-full object-cover';
       img.src = `https://nft.fragment.com/gift/${slug}-${id}.medium.jpg`;
       img.onerror = () => {
@@ -890,7 +882,29 @@
 
     function init3DModels(container = document) {
       const wraps = container.querySelectorAll('.nft-model-wrap');
-      wraps.forEach((wrap) => {
+      if (!wraps.length) return;
+
+      // Очищает лишние фоновые слои из Fragment Lottie, чтобы не было «квадратов»
+      const cleanFragmentLottie = (data) => {
+        if (!data || !Array.isArray(data.layers)) return data;
+        try {
+          const cloned = JSON.parse(JSON.stringify(data));
+          cloned.layers = cloned.layers.filter((layer) => {
+            const nm = String(layer.nm || '').toLowerCase();
+            // Убираем только явные квадратные фоны/рамки, сам подарок оставляем
+            if (nm === 'bg' || nm === 'background' || nm.includes('backdrop')) return false;
+            return true;
+          });
+          return cloned;
+        } catch (e) {
+          return data;
+        }
+      };
+
+      const loadLottieIntoBox = (wrap) => {
+        if (wrap.dataset.loaded === '1') return;
+        wrap.dataset.loaded = '1';
+
         const box = wrap.querySelector('.nft-lottie-box');
         const url = wrap.dataset.lottieUrl;
         const slug = wrap.dataset.slug;
@@ -902,80 +916,113 @@
           return;
         }
 
-        const tryLoadLottie = (lottieSrc, isFallback) => {
+        const fallbackIds = [1, 2, 3];
+        const mountLottie = (rawData) => {
+          const animationData = cleanFragmentLottie(rawData);
+          box.innerHTML = '';
+          const anim = lottie.loadAnimation({
+            container: box,
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            animationData,
+            rendererSettings: {
+              preserveAspectRatio: 'xMidYMid meet',
+              progressiveLoad: true,
+            },
+          });
+          anim.setSpeed(1.0);
+          wrap._lottieAnim = anim;
+          if (container.id === 'buyModalPreview') {
+            modalLottie = anim;
+          } else {
+            activeLotties.push(anim);
+          }
+        };
+
+        const tryLoadLottie = (lottieSrc, fallbackIndex) => {
+          if (lottieDataCache.has(lottieSrc)) {
+            mountLottie(lottieDataCache.get(lottieSrc));
+            return;
+          }
           fetch(lottieSrc)
             .then(res => {
               if (!res.ok) throw new Error('not found');
               return res.json();
             })
-            .then(animationData => {
-              box.innerHTML = '';
-              const anim = lottie.loadAnimation({
-                container: box,
-                renderer: 'canvas',
-                loop: true,
-                autoplay: true,
-                animationData,
-                rendererSettings: {
-                  preserveAspectRatio: 'xMidYMid slice',
-                  clearCanvas: true,
-                  progressiveLoad: true,
-                },
-              });
-              anim.setSpeed(1.0);
-              activeLotties.push(anim);
+            .then(rawData => {
+              lottieDataCache.set(lottieSrc, rawData);
+              mountLottie(rawData);
             })
             .catch(() => {
-              if (!isFallback) {
-                tryLoadLottie(`https://nft.fragment.com/gift/${slug}-1.lottie.json`, true);
+              if (fallbackIndex < fallbackIds.length) {
+                const nextId = fallbackIds[fallbackIndex];
+                tryLoadLottie(`https://nft.fragment.com/gift/${slug}-${nextId}.lottie.json`, fallbackIndex + 1);
               } else {
                 loadFallbackGiftImage(box, slug, id);
               }
             });
         };
 
-        tryLoadLottie(url, false);
-      });
+        tryLoadLottie(url, 0);
+      };
+
+      // В модальном окне покупки запускаем анимацию сразу
+      if (container.id === 'buyModalPreview') {
+        clearModalLottie();
+        wraps.forEach(loadLottieIntoBox);
+        return;
+      }
+
+      // В сетке грузим и крутим только те NFT, которые сейчас видны на экране
+      if ('IntersectionObserver' in window) {
+        if (lottieObserver) lottieObserver.disconnect();
+        lottieObserver = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            const wrap = entry.target;
+            if (entry.isIntersecting) {
+              loadLottieIntoBox(wrap);
+              if (wrap._lottieAnim) wrap._lottieAnim.play();
+            } else if (wrap._lottieAnim) {
+              wrap._lottieAnim.pause();
+            }
+          });
+        }, { rootMargin: '120px 0px' });
+
+        wraps.forEach(wrap => lottieObserver.observe(wrap));
+      } else {
+        wraps.forEach(loadLottieIntoBox);
+      }
     }
 
     function renderNftGrid() {
-      clear3DScenes();
       const grid = document.getElementById('nftGrid');
-      let list = NFT_ITEMS.filter(i => i.collection === state.collection);
-      if (!list.length) list = [...NFT_ITEMS];
+      const titleEl = document.getElementById('sectionTitle');
+      if (titleEl) titleEl.textContent = state.collection;
+      if (!grid) return;
 
-      // Filter logic (when specific non-"Все" filter chosen)
-      if (state.background !== 'Все') {
-        const filtered = list.filter(i => i.bgName === state.background);
-        list = filtered.length ? filtered : list;
-      }
-      if (state.symbol !== 'Все') {
-        const filtered = list.filter(i => i.symbol === state.symbol);
-        list = filtered.length ? filtered : list;
-      }
-      if (state.model !== 'Все') {
-        const filtered = list.filter(i => i.model === state.model);
-        list = filtered.length ? filtered : list;
-      }
+      clear3DScenes();
 
-      // Sort
-      if (state.sortMode === 'cheap') {
-        list.sort((a, b) => a.price - b.price);
-      } else if (state.sortMode === 'expensive') {
-        list.sort((a, b) => b.price - a.price);
-      } else {
-        list.sort((a, b) => a.id - b.id);
+      let list = NFT_ITEMS.filter(item => item.collection === state.collection);
+      if (state.background !== 'Все') list = list.filter(item => item.bgName === state.background);
+      if (state.symbol !== 'Все') list = list.filter(item => item.symbol === state.symbol);
+      if (state.model !== 'Все') list = list.filter(item => item.model === state.model);
+
+      if (state.sortMode === 'cheap') list.sort((a, b) => a.price - b.price);
+      if (state.sortMode === 'expensive') list.sort((a, b) => b.price - a.price);
+      if (state.sortMode === 'id') list.sort((a, b) => a.id - b.id);
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-2 text-center py-10 text-[#888888] text-[14px]">По выбранным фильтрам ничего не найдено</div>`;
+        return;
       }
 
-      document.getElementById('sectionTitle').textContent = state.collection;
-
-      grid.innerHTML = list.map((item, idx) => `
-        <div class="nft-card flex flex-col" style="animation-delay: ${Math.min(idx * 45, 360)}ms;">
-          <div class="nft-preview mb-2 cursor-pointer" style="background: ${item.bgGradient}; animation-delay: ${(idx % 4) * 0.45}s;" onclick="openBuyModal(${item.id})">
+      grid.innerHTML = list.map((item) => `
+        <div class="nft-card flex flex-col">
+          <div class="nft-preview mb-2 cursor-pointer" style="background: ${item.bgGradient};" onclick="openBuyModal(${item.id})">
             <div class="nft-id-badge">#${item.id}</div>
             ${getPatternSvg(item.patternType)}
-            ${getAnimatedModelSvg(item)}
-            <div class="nft-shimmer"></div>
+            ${getAnimatedModelSvg(item, true)}
           </div>
           <div class="text-[14px] font-bold text-white mb-2 px-0.5 truncate">${item.name}</div>
           <button onclick="openBuyModal(${item.id})" class="pressable w-full bg-white text-black font-extrabold text-[14px] py-2.5 rounded-2xl">
@@ -984,79 +1031,58 @@
         </div>
       `).join('');
 
-      // Запуск настоящих 3D-моделей после вставки карточек
       requestAnimationFrame(() => init3DModels(grid));
     }
 
-    function renderUsernameTab() {
-      const container = document.getElementById('usernameList');
-      container.innerHTML = USERNAMES.map(u => `
-        <div class="bg-[#121212] border border-[#262626] rounded-2xl p-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-[16px] font-bold text-white truncate">${u.handle}</div>
-            <div class="text-[12px] text-[#888888]">${u.tag}</div>
-          </div>
-          <button onclick="showToast('Заявка на ${u.handle} создана')" class="pressable bg-white text-black font-bold text-[13px] px-4 py-2.5 rounded-xl flex-shrink-0">
-            ${formatPrice(u.price)}
-          </button>
-        </div>
-      `).join('');
+    // Filter modal helpers
+    const FILTER_TITLES = {
+      collection: 'Коллекции',
+      background: 'Фон',
+      symbol: 'Символ',
+      model: 'Модель',
+    };
+
+    function getFilteredItemsForOptions(excludeType) {
+      let list = NFT_ITEMS.filter(item => item.collection === state.collection);
+      if (excludeType !== 'background' && state.background !== 'Все') {
+        list = list.filter(item => item.bgName === state.background);
+      }
+      if (excludeType !== 'symbol' && state.symbol !== 'Все') {
+        list = list.filter(item => item.symbol === state.symbol);
+      }
+      if (excludeType !== 'model' && state.model !== 'Все') {
+        list = list.filter(item => item.model === state.model);
+      }
+      return list;
     }
 
-    function renderNumberTab() {
-      const container = document.getElementById('numberList');
-      container.innerHTML = NUMBERS.map(n => `
-        <div class="bg-[#121212] border border-[#262626] rounded-2xl p-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-[16px] font-bold text-white truncate">${n.num}</div>
-            <div class="text-[12px] text-[#888888]">${n.tag}</div>
-          </div>
-          <button onclick="showToast('Заявка на номер создана')" class="pressable bg-white text-black font-bold text-[13px] px-4 py-2.5 rounded-xl flex-shrink-0">
-            ${formatPrice(n.price)}
-          </button>
-        </div>
-      `).join('');
-    }
+    function getFilterItems(type) {
+      if (type === 'collection') return COLLECTIONS;
 
-    // Top Segmented Tab Switching (Только NFT)
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeTab = 'nft';
-        document.getElementById('nftTabContent').classList.remove('hidden');
+      const availableItems = getFilteredItemsForOptions(type);
+      const countMap = new Map();
+
+      availableItems.forEach((item) => {
+        const key = type === 'background' ? item.bgName : type === 'symbol' ? item.symbol : item.model;
+        countMap.set(key, (countMap.get(key) || 0) + 1);
       });
-    });
 
-    // Bottom Navigation Switching (Только Маркет)
-    function switchBottomNav(nav) {
-      state.activeNav = 'market';
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.nav === 'market');
-      });
-      document.getElementById('topTabsContainer').classList.remove('hidden');
-      document.getElementById('marketView').classList.remove('hidden');
+      const dynamicOptions = Array.from(countMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0], 'ru'))
+        .map(([label, count]) => ({ value: label, label, count }));
+
+      return [
+        { value: 'Все', label: 'Все', count: availableItems.length },
+        ...dynamicOptions,
+      ];
     }
 
-    // Sort Toggle
-    function toggleSort() {
-      if (state.sortMode === 'cheap') state.sortMode = 'expensive';
-      else if (state.sortMode === 'expensive') state.sortMode = 'id';
-      else state.sortMode = 'cheap';
-      document.getElementById('sortLabel').textContent = SORT_LABELS[state.sortMode];
-      renderNftGrid();
-    }
-
-    // Filter Modal Logic
     function openFilterModal(type) {
       state.modalType = type;
-      const titles = {
-        collection: 'Выбор коллекций',
-        background: 'Фон',
-        symbol: 'Символ',
-        model: 'Модель',
-      };
-      document.getElementById('filterModalTitle').textContent = titles[type];
-      document.getElementById('filterSearchInput').value = '';
       state.tempSelected = state[type];
+      document.getElementById('filterModalTitle').textContent = FILTER_TITLES[type] || 'Выбор';
+      const searchInput = document.getElementById('filterSearchInput');
+      if (searchInput) searchInput.value = '';
       renderFilterOptions('');
       document.getElementById('filterModal').classList.add('open');
     }
@@ -1069,52 +1095,81 @@
       if (e.target.id === 'filterModal') closeFilterModal();
     }
 
-    function renderFilterOptions(query) {
-      const q = query.trim().toLowerCase();
-      const listEl = document.getElementById('filterOptionsList');
-
-      if (state.modalType === 'collection') {
-        const items = COLLECTIONS.filter(c => c.name.toLowerCase().includes(q));
-        listEl.innerHTML = items.map(c => {
-          const selected = state.tempSelected === c.name ? 'selected' : '';
-          return `
-            <div class="filter-option ${selected}" onclick="selectTempOption('${c.name.replace(/'/g, "\\'")}')">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="radio-outer"><div class="radio-inner"></div></div>
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-[12px] text-white flex-shrink-0" style="background: ${c.color};">
-                  ${c.badge}
-                </div>
-                <div class="min-w-0">
-                  <div class="text-[14px] font-bold text-white truncate">${c.name}</div>
-                  <div class="text-[11px] text-[#888888]">Floor: ${c.floor}</div>
-                </div>
-              </div>
-              <div class="text-[13px] font-semibold text-white flex-shrink-0 ml-2">${c.count}</div>
-            </div>
-          `;
-        }).join('') || '<div class="text-center text-[#666666] py-6 text-[13px]">Ничего не найдено</div>';
-      } else {
-        const source = state.modalType === 'background' ? BACKGROUNDS
-          : state.modalType === 'symbol' ? SYMBOLS
-          : MODELS;
-        const items = source.filter(v => v.toLowerCase().includes(q));
-        listEl.innerHTML = items.map(v => {
-          const selected = state.tempSelected === v ? 'selected' : '';
-          return `
-            <div class="filter-option ${selected}" onclick="selectTempOption('${v.replace(/'/g, "\\'")}')">
-              <div class="flex items-center gap-3">
-                <div class="radio-outer"><div class="radio-inner"></div></div>
-                <span class="text-[15px] font-semibold text-white">${v}</span>
-              </div>
-            </div>
-          `;
-        }).join('') || '<div class="text-center text-[#666666] py-6 text-[13px]">Ничего не найдено</div>';
-      }
+    function selectFilterOption(value) {
+      state.tempSelected = value;
+      const searchInput = document.getElementById('filterSearchInput');
+      renderFilterOptions(searchInput ? searchInput.value : '');
     }
 
-    function selectTempOption(val) {
-      state.tempSelected = val;
-      renderFilterOptions(document.getElementById('filterSearchInput').value);
+    function renderFilterOptions(query = '') {
+      const listEl = document.getElementById('filterOptionsList');
+      if (!listEl || !state.modalType) return;
+
+      const q = (query || '').trim().toLowerCase();
+      const rawItems = getFilterItems(state.modalType);
+      const filtered = rawItems.filter((item) => {
+        const label = typeof item === 'string' ? item : (item.name || item.label);
+        return label.toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="text-center py-6 text-[#888888] text-[14px]">Ничего не найдено</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((item) => {
+        const isCollection = state.modalType === 'collection' && typeof item === 'object' && item.name;
+        const value = isCollection ? item.name : (typeof item === 'object' ? item.value : item);
+        const safeVal = value.replace(/'/g, "\\'");
+        const isSelected = state.tempSelected === value;
+
+        if (isCollection) {
+          return `
+            <div class="filter-option ${isSelected ? 'selected' : ''}" onclick="selectFilterOption('${safeVal}')">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center text-[12px] font-extrabold text-white flex-shrink-0" style="background: ${item.color};">
+                  ${item.badge}
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[14px] font-semibold text-white truncate">${item.name}</div>
+                  <div class="text-[12px] text-[#888888]">от ${item.floor} · ${item.count} шт.</div>
+                </div>
+              </div>
+              <div class="radio-outer"><div class="radio-inner"></div></div>
+            </div>
+          `;
+        }
+
+        const countText = typeof item === 'object' && typeof item.count === 'number'
+          ? `<span class="text-[12px] text-[#888888] mr-2">${item.count} шт.</span>`
+          : '';
+
+        return `
+          <div class="filter-option ${isSelected ? 'selected' : ''}" onclick="selectFilterOption('${safeVal}')">
+            <span class="text-[14px] font-semibold text-white truncate">${value}</span>
+            <div class="flex items-center flex-shrink-0">
+              ${countText}
+              <div class="radio-outer"><div class="radio-inner"></div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSort() {
+      const order = ['cheap', 'expensive', 'id'];
+      const nextIdx = (order.indexOf(state.sortMode) + 1) % order.length;
+      state.sortMode = order[nextIdx];
+      const sortLabel = document.getElementById('sortLabel');
+      if (sortLabel) sortLabel.textContent = SORT_LABELS[state.sortMode];
+      renderNftGrid();
+    }
+
+    function switchBottomNav(nav) {
+      state.activeNav = nav;
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.nav === nav);
+      });
     }
 
     document.getElementById('filterSearchInput').addEventListener('input', (e) => {
@@ -1127,7 +1182,16 @@
         return;
       }
       state[state.modalType] = state.tempSelected;
-      if (state.modalType === 'collection') document.getElementById('valCollection').textContent = state.collection;
+      if (state.modalType === 'collection') {
+        document.getElementById('valCollection').textContent = state.collection;
+        // Сбрасываем вложенные фильтры при смене коллекции
+        state.background = 'Все';
+        state.symbol = 'Все';
+        state.model = 'Все';
+        document.getElementById('valBackground').textContent = 'Все';
+        document.getElementById('valSymbol').textContent = 'Все';
+        document.getElementById('valModel').textContent = 'Все';
+      }
       if (state.modalType === 'background') document.getElementById('valBackground').textContent = state.background;
       if (state.modalType === 'symbol') document.getElementById('valSymbol').textContent = state.symbol;
       if (state.modalType === 'model') document.getElementById('valModel').textContent = state.model;
@@ -1144,8 +1208,7 @@
         <div class="nft-preview mx-auto w-36 h-36" style="background: ${item.bgGradient};">
           <div class="nft-id-badge">#${item.id}</div>
           ${getPatternSvg(item.patternType)}
-          ${getAnimatedModelSvg(item)}
-          <div class="nft-shimmer"></div>
+          ${getAnimatedModelSvg(item, true)}
         </div>
       `;
       document.getElementById('buyName').textContent = item.name;
@@ -1159,6 +1222,7 @@
     }
 
     function closeBuyModal() {
+      clearModalLottie();
       document.getElementById('buyModal').classList.remove('open');
     }
 
