@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
   <title>WERTIXK SHOP — NFT Market</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -28,6 +29,8 @@
       color: #ffffff;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       overscroll-behavior: none;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
     }
 
     /* Custom subtle scrollbar */
@@ -45,27 +48,28 @@
 
     /* App Shell */
     .app-shell {
-      max-width: 430px;
-      min-height: 100vh;
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
       margin: 0 auto;
       background-color: #000000;
       position: relative;
-      padding-bottom: 84px;
+      padding-top: calc(12px + env(safe-area-inset-top));
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
     }
 
     /* Modal Bottom Sheet Animations */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(4px);
+      background: rgba(0, 0, 0, 0.78);
       z-index: 50;
       display: flex;
       align-items: flex-end;
       justify-content: center;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.22s ease;
+      transition: opacity 0.2s ease;
     }
     .modal-backdrop.open {
       opacity: 1;
@@ -74,8 +78,8 @@
 
     .bottom-sheet {
       width: 100%;
-      max-width: 430px;
-      max-height: 82vh;
+      max-width: 480px;
+      max-height: 85dvh;
       background: #0d0d0d;
       border-top: 1px solid #262626;
       border-top-left-radius: 24px;
@@ -85,6 +89,7 @@
       transform: translateY(100%);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
     }
     .modal-backdrop.open .bottom-sheet {
       transform: translateY(0);
@@ -94,8 +99,7 @@
     .center-modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.78);
-      backdrop-filter: blur(6px);
+      background: rgba(0, 0, 0, 0.82);
       z-index: 60;
       display: flex;
       align-items: center;
@@ -103,7 +107,7 @@
       padding: 16px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.18s ease;
     }
     .center-modal-backdrop.open {
       opacity: 1;
@@ -126,7 +130,7 @@
     /* Toast */
     .toast {
       position: fixed;
-      top: 18px;
+      top: calc(16px + env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%) translateY(-20px);
       background: #ffffff;
@@ -140,7 +144,11 @@
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s ease;
+      max-width: calc(100vw - 32px);
+      text-align: center;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .toast.show {
       opacity: 1;
@@ -171,8 +179,7 @@
       position: absolute;
       top: 9px;
       left: 9px;
-      background: rgba(15, 15, 15, 0.68);
-      backdrop-filter: blur(6px);
+      background: rgba(15, 15, 15, 0.82);
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -183,56 +190,30 @@
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
-    @keyframes nftFloat {
-      0%, 100% {
-        transform: translateY(0px) scale(1.02) rotate(-1deg);
-      }
-      50% {
-        transform: translateY(-7px) scale(1.07) rotate(1deg);
-      }
-    }
-
-    @keyframes nftShimmer {
-      0% {
-        transform: translateX(-140%) skewX(-24deg);
-      }
-      100% {
-        transform: translateX(240%) skewX(-24deg);
-      }
-    }
-
     @keyframes nftCardIn {
       from {
         opacity: 0;
-        transform: translateY(14px) scale(0.96);
+        transform: translateY(10px);
       }
       to {
         opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    @keyframes nftGlowPulse {
-      0%, 100% {
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      }
-      50% {
-        box-shadow: 0 12px 28px rgba(255, 255, 255, 0.14), inset 0 0 0 1.5px rgba(255, 255, 255, 0.34);
+        transform: translateY(0);
       }
     }
 
     .nft-card {
-      animation: nftCardIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: nftCardIn 0.28s ease-out both;
     }
 
     .nft-preview {
-      animation: nftGlowPulse 3.6s ease-in-out infinite;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      transform: translateZ(0);
+      transition: transform 0.15s ease;
     }
 
     .nft-preview:hover,
     .nft-preview:active {
-      transform: scale(0.97);
+      transform: scale(0.97) translateZ(0);
     }
 
     .nft-model-wrap {
@@ -255,8 +236,7 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      animation: nftFloat 3.4s ease-in-out infinite;
-      will-change: transform;
+      transform: translateZ(0);
     }
 
     .nft-lottie-box svg,
@@ -269,25 +249,7 @@
     }
 
     .nft-shimmer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-      z-index: 3;
-    }
-    .nft-shimmer::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 45%;
-      background: linear-gradient(
-        90deg,
-        rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.28) 50%,
-        rgba(255, 255, 255, 0) 100%
-      );
-      animation: nftShimmer 2.8s ease-in-out infinite;
+      display: none;
     }
     .nft-card:active .nft-char {
       transform: scale(0.95);
@@ -355,7 +317,22 @@
       transform: scale(0.97);
     }
     .pressable {
+      touch-action: manipulation;
       transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    /* Улучшение для самых узких экранов (до 360px) */
+    @media (max-width: 360px) {
+      .app-shell {
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+      #sectionTitle {
+        font-size: 18px;
+      }
+      #nftGrid {
+        gap: 10px;
+      }
     }
   </style>
 </head>
@@ -450,7 +427,7 @@
   </div>
 
   <!-- Fixed Bottom Navigation (Только Маркет) -->
-  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-[#0a0a0a]/95 backdrop-blur-md border-t border-[#222222] grid grid-cols-1 py-2 px-4 z-40">
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-[#0a0a0a] border-t border-[#222222] grid grid-cols-1 pt-2 px-4 z-40" style="padding-bottom: calc(8px + env(safe-area-inset-bottom));">
     <button data-nav="market" onclick="switchBottomNav('market')" class="nav-btn active flex flex-col items-center justify-center gap-1 py-1">
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l1.5-5h15L21 9M3 9v10a2 2 0 002 2h14a2 2 0 002-2V9M3 9h18M9 13h6" />
@@ -480,7 +457,7 @@
             <circle cx="11" cy="11" r="7"></circle>
             <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5"></path>
           </svg>
-          <input id="filterSearchInput" type="text" placeholder="Поиск..." class="w-full bg-[#161616] border border-[#2a2a2a] rounded-2xl pl-10 pr-4 py-2.5 text-[14px] text-white placeholder-[#666666] focus:outline-none focus:border-white transition-colors" />
+          <input id="filterSearchInput" type="text" placeholder="Поиск..." class="w-full bg-[#161616] border border-[#2a2a2a] rounded-2xl pl-10 pr-4 py-2.5 text-[16px] text-white placeholder-[#666666] focus:outline-none focus:border-white transition-colors" />
         </div>
       </div>
 
@@ -935,16 +912,17 @@
               box.innerHTML = '';
               const anim = lottie.loadAnimation({
                 container: box,
-                renderer: 'svg',
+                renderer: 'canvas',
                 loop: true,
                 autoplay: true,
                 animationData,
                 rendererSettings: {
                   preserveAspectRatio: 'xMidYMid slice',
+                  clearCanvas: true,
                   progressiveLoad: true,
                 },
               });
-              anim.setSpeed(1.25);
+              anim.setSpeed(1.0);
               activeLotties.push(anim);
             })
             .catch(() => {
