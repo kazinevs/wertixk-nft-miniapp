@@ -226,6 +226,8 @@
       justify-content: center;
       overflow: hidden;
       transform: translateZ(0);
+      contain: strict;
+      will-change: transform;
     }
 
     .nft-lottie-box svg,
@@ -839,10 +841,30 @@
     let isScrolling = false;
     let scrollPauseTimer = null;
     const lottieDataCache = new Map();
+    const MAX_PLAYING_IN_GRID = 2;
 
     // Снижаем качество рендера Lottie для плавных 60-120 FPS на телефонах
     if (typeof lottie !== 'undefined' && typeof lottie.setQuality === 'function') {
       try { lottie.setQuality('low'); } catch (e) {}
+    }
+
+    // Умный планировщик: в сетке одновременно играют максимум MAX_PLAYING_IN_GRID карточек
+    function syncPlayingGridAnimations() {
+      if (isScrolling) {
+        activeLotties.forEach((anim) => {
+          try { anim.pause(); } catch (e) {}
+        });
+        return;
+      }
+      let playingCount = 0;
+      activeLotties.forEach((anim) => {
+        if (anim._isVisible && playingCount < MAX_PLAYING_IN_GRID) {
+          playingCount++;
+          try { anim.play(); } catch (e) {}
+        } else {
+          try { anim.pause(); } catch (e) {}
+        }
+      });
     }
 
     // Ставим анимации в сетке на паузу во время активного скролла
@@ -850,19 +872,13 @@
       if (!activeLotties.length) return;
       if (!isScrolling) {
         isScrolling = true;
-        activeLotties.forEach((anim) => {
-          try { anim.pause(); } catch (e) {}
-        });
+        syncPlayingGridAnimations();
       }
       clearTimeout(scrollPauseTimer);
       scrollPauseTimer = setTimeout(() => {
         isScrolling = false;
-        activeLotties.forEach((anim) => {
-          if (anim._isVisible) {
-            try { anim.play(); } catch (e) {}
-          }
-        });
-      }, 140);
+        syncPlayingGridAnimations();
+      }, 180);
     }, { passive: true });
 
     function clearModalLottie() {
@@ -914,6 +930,8 @@
           if (nm === 'bg' || nm === 'background' || nm.includes('backdrop')) return false;
           return true;
         });
+        // Если после фильтрации не осталось слоёв — возвращаем оригинал
+        if (!filteredLayers.length) return data;
         return { ...data, layers: filteredLayers };
       };
 
@@ -933,38 +951,65 @@
         }
 
         const isModal = container.id === 'buyModalPreview';
-        const fallbackIds = [1, 2, 3];
-        const mountLottie = (rawData) => {
-          const animationData = cleanFragmentLottie(rawData);
-          box.innerHTML = '';
-          const anim = lottie.loadAnimation({
-            container: box,
-            renderer: 'svg',
-            loop: true,
-            autoplay: isModal || !isScrolling,
-            animationData,
-            rendererSettings: {
-              preserveAspectRatio: 'xMidYMid meet',
-              progressiveLoad: true,
-              hideOnTransparent: true,
-            },
-          });
-          anim.setSpeed(isModal ? 1.0 : 0.85);
-          anim._isVisible = true;
-          wrap._lottieAnim = anim;
-          if (isModal) {
-            modalLottie = anim;
-          } else {
-            activeLotties.push(anim);
-            if (isScrolling) {
-              try { anim.pause(); } catch (e) {}
+        // Формируем список резервных URL: основной ID, запасные ID и альтернативный slug (с 's' / без 's')
+        const altSlug = slug.endsWith('s') ? slug.slice(0, -1) : `${slug}s`;
+        const candidateUrls = [
+          url,
+          `https://nft.fragment.com/gift/${slug}-1.lottie.json`,
+          `https://nft.fragment.com/gift/${slug}-2.lottie.json`,
+          `https://nft.fragment.com/gift/${slug}-3.lottie.json`,
+          `https://nft.fragment.com/gift/${altSlug}-1.lottie.json`,
+          `https://nft.fragment.com/gift/${altSlug}-2.lottie.json`,
+        ];
+
+        const mountLottie = (rawData, useClean = true) => {
+          try {
+            const animationData = useClean ? cleanFragmentLottie(rawData) : rawData;
+            box.innerHTML = '';
+            const anim = lottie.loadAnimation({
+              container: box,
+              renderer: 'svg',
+              loop: true,
+              autoplay: isModal || !isScrolling,
+              animationData,
+              rendererSettings: {
+                preserveAspectRatio: 'xMidYMid meet',
+                progressiveLoad: true,
+                hideOnTransparent: true,
+              },
+            });
+            anim.setSpeed(isModal ? 1.0 : 0.85);
+            anim._isVisible = true;
+            wrap._lottieAnim = anim;
+            if (isModal) {
+              modalLottie = anim;
+              try { anim.goToAndPlay(0, true); } catch (e) {}
+            } else {
+              activeLotties.push(anim);
+              if (isScrolling) {
+                try { anim.pause(); } catch (e) {}
+              } else {
+                try { anim.goToAndPlay(0, true); } catch (e) {}
+              }
+            }
+          } catch (e) {
+            // Если очищенная версия не запустилась — пробуем оригинал
+            if (useClean) {
+              mountLottie(rawData, false);
+            } else {
+              loadFallbackGiftImage(box, slug, id);
             }
           }
         };
 
-        const tryLoadLottie = (lottieSrc, fallbackIndex) => {
+        const tryLoadLottie = (idx) => {
+          if (idx >= candidateUrls.length) {
+            loadFallbackGiftImage(box, slug, id);
+            return;
+          }
+          const lottieSrc = candidateUrls[idx];
           if (lottieDataCache.has(lottieSrc)) {
-            mountLottie(lottieDataCache.get(lottieSrc));
+            mountLottie(lottieDataCache.get(lottieSrc), true);
             return;
           }
           fetch(lottieSrc)
@@ -974,19 +1019,14 @@
             })
             .then(rawData => {
               lottieDataCache.set(lottieSrc, rawData);
-              mountLottie(rawData);
+              mountLottie(rawData, true);
             })
             .catch(() => {
-              if (fallbackIndex < fallbackIds.length) {
-                const nextId = fallbackIds[fallbackIndex];
-                tryLoadLottie(`https://nft.fragment.com/gift/${slug}-${nextId}.lottie.json`, fallbackIndex + 1);
-              } else {
-                loadFallbackGiftImage(box, slug, id);
-              }
+              tryLoadLottie(idx + 1);
             });
         };
 
-        tryLoadLottie(url, 0);
+        tryLoadLottie(0);
       };
 
       // В модальном окне покупки запускаем анимацию сразу
@@ -1006,13 +1046,12 @@
               loadLottieIntoBox(wrap);
               if (wrap._lottieAnim) {
                 wrap._lottieAnim._isVisible = true;
-                if (!isScrolling) wrap._lottieAnim.play();
               }
             } else if (wrap._lottieAnim) {
               wrap._lottieAnim._isVisible = false;
-              wrap._lottieAnim.pause();
             }
           });
+          syncPlayingGridAnimations();
         }, { rootMargin: '0px 0px' });
 
         wraps.forEach(wrap => lottieObserver.observe(wrap));
