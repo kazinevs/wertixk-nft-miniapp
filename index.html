@@ -836,34 +836,56 @@
     let activeLotties = [];
     let modalLottie = null;
     let lottieObserver = null;
+    let isScrolling = false;
+    let scrollPauseTimer = null;
     const lottieDataCache = new Map();
+
+    // Снижаем качество рендера Lottie для плавных 60-120 FPS на телефонах
+    if (typeof lottie !== 'undefined' && typeof lottie.setQuality === 'function') {
+      try { lottie.setQuality('low'); } catch (e) {}
+    }
+
+    // Ставим анимации в сетке на паузу во время активного скролла
+    window.addEventListener('scroll', () => {
+      if (!activeLotties.length) return;
+      if (!isScrolling) {
+        isScrolling = true;
+        activeLotties.forEach((anim) => {
+          try { anim.pause(); } catch (e) {}
+        });
+      }
+      clearTimeout(scrollPauseTimer);
+      scrollPauseTimer = setTimeout(() => {
+        isScrolling = false;
+        activeLotties.forEach((anim) => {
+          if (anim._isVisible) {
+            try { anim.play(); } catch (e) {}
+          }
+        });
+      }, 140);
+    }, { passive: true });
 
     function clearModalLottie() {
       if (modalLottie) {
-        try {
-          modalLottie.destroy();
-        } catch (e) {}
+        try { modalLottie.destroy(); } catch (e) {}
         modalLottie = null;
       }
     }
 
     function clear3DScenes() {
-      clearModalLottie();
       if (lottieObserver) {
-        try { lottieObserver.disconnect(); } catch (e) {}
+        lottieObserver.disconnect();
         lottieObserver = null;
       }
-      activeLotties.forEach(anim => {
-        try {
-          anim.destroy();
-        } catch (e) {}
+      activeLotties.forEach((anim) => {
+        try { anim.destroy(); } catch (e) {}
       });
       activeLotties = [];
     }
 
     function loadFallbackGiftImage(box, slug, id) {
+      if (!box) return;
       const img = document.createElement('img');
-      img.alt = slug;
       img.loading = 'lazy';
       img.decoding = 'async';
       img.className = 'w-full h-full object-cover';
@@ -884,21 +906,15 @@
       const wraps = container.querySelectorAll('.nft-model-wrap');
       if (!wraps.length) return;
 
-      // Очищает лишние фоновые слои из Fragment Lottie, чтобы не было «квадратов»
+      // Быстрая очистка лишних фоновых слоёв без тяжёлого JSON.parse/stringify
       const cleanFragmentLottie = (data) => {
         if (!data || !Array.isArray(data.layers)) return data;
-        try {
-          const cloned = JSON.parse(JSON.stringify(data));
-          cloned.layers = cloned.layers.filter((layer) => {
-            const nm = String(layer.nm || '').toLowerCase();
-            // Убираем только явные квадратные фоны/рамки, сам подарок оставляем
-            if (nm === 'bg' || nm === 'background' || nm.includes('backdrop')) return false;
-            return true;
-          });
-          return cloned;
-        } catch (e) {
-          return data;
-        }
+        const filteredLayers = data.layers.filter((layer) => {
+          const nm = String(layer.nm || '').toLowerCase();
+          if (nm === 'bg' || nm === 'background' || nm.includes('backdrop')) return false;
+          return true;
+        });
+        return { ...data, layers: filteredLayers };
       };
 
       const loadLottieIntoBox = (wrap) => {
@@ -916,6 +932,7 @@
           return;
         }
 
+        const isModal = container.id === 'buyModalPreview';
         const fallbackIds = [1, 2, 3];
         const mountLottie = (rawData) => {
           const animationData = cleanFragmentLottie(rawData);
@@ -924,19 +941,24 @@
             container: box,
             renderer: 'svg',
             loop: true,
-            autoplay: true,
+            autoplay: isModal || !isScrolling,
             animationData,
             rendererSettings: {
               preserveAspectRatio: 'xMidYMid meet',
               progressiveLoad: true,
+              hideOnTransparent: true,
             },
           });
-          anim.setSpeed(1.0);
+          anim.setSpeed(isModal ? 1.0 : 0.85);
+          anim._isVisible = true;
           wrap._lottieAnim = anim;
-          if (container.id === 'buyModalPreview') {
+          if (isModal) {
             modalLottie = anim;
           } else {
             activeLotties.push(anim);
+            if (isScrolling) {
+              try { anim.pause(); } catch (e) {}
+            }
           }
         };
 
@@ -970,11 +992,11 @@
       // В модальном окне покупки запускаем анимацию сразу
       if (container.id === 'buyModalPreview') {
         clearModalLottie();
-        wraps.forEach(loadLottieIntoBox);
+        if (wraps[0]) loadLottieIntoBox(wraps[0]);
         return;
       }
 
-      // В сетке грузим и крутим только те NFT, которые сейчас видны на экране
+      // В сетке грузим и крутим только те NFT, которые реально видны на экране
       if ('IntersectionObserver' in window) {
         if (lottieObserver) lottieObserver.disconnect();
         lottieObserver = new IntersectionObserver((entries) => {
@@ -982,12 +1004,16 @@
             const wrap = entry.target;
             if (entry.isIntersecting) {
               loadLottieIntoBox(wrap);
-              if (wrap._lottieAnim) wrap._lottieAnim.play();
+              if (wrap._lottieAnim) {
+                wrap._lottieAnim._isVisible = true;
+                if (!isScrolling) wrap._lottieAnim.play();
+              }
             } else if (wrap._lottieAnim) {
+              wrap._lottieAnim._isVisible = false;
               wrap._lottieAnim.pause();
             }
           });
-        }, { rootMargin: '120px 0px' });
+        }, { rootMargin: '0px 0px' });
 
         wraps.forEach(wrap => lottieObserver.observe(wrap));
       } else {
