@@ -205,6 +205,57 @@
       opacity: 0.88;
     }
 
+    .fav-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: rgba(15, 15, 15, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      color: #ffffff;
+      transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+    .fav-btn:active {
+      transform: scale(0.88);
+    }
+    .fav-btn.active {
+      background: rgba(255, 59, 92, 0.92);
+      border-color: rgba(255, 59, 92, 1);
+      color: #ffffff;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .chip-btn {
+      flex-shrink: 0;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #262626;
+      background: #141414;
+      color: #b5b5b5;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .chip-btn.active {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+    }
+
     .nft-model-wrap {
       position: relative;
       z-index: 2;
@@ -332,78 +383,101 @@
   <div id="toast" class="toast">Ссылка скопирована</div>
 
   <div class="app-shell px-3 pt-3">
-    <!-- Top Header Tab (Только NFT) -->
-    <div id="topTabsContainer" class="bg-[#111111] border border-[#222222] rounded-full p-1 mb-3">
-      <button data-tab="nft" class="tab-btn pressable w-full rounded-full py-2.5 text-[13px] font-semibold bg-white text-black">
-        NFT
+    <!-- Brand Header -->
+    <div class="flex items-center justify-between mb-3 px-0.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white text-black flex items-center justify-center font-extrabold text-[15px] flex-shrink-0">
+          W
+        </div>
+        <div class="min-w-0">
+          <div class="text-[16px] font-extrabold tracking-tight leading-tight truncate">WERTIXK NFT</div>
+          <div class="text-[11px] text-[#888888] leading-tight flex items-center gap-1.5">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span id="headerStats">Загрузка каталога...</span>
+          </div>
+        </div>
+      </div>
+      <button onclick="copyShareLink()" class="pressable bg-[#141414] border border-[#262626] text-white rounded-full px-3 py-2 flex items-center gap-1.5 text-[12px] font-semibold flex-shrink-0">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <rect x="9" y="9" width="13" height="13" rx="2.5" ry="2.5"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        Поделиться
       </button>
     </div>
 
     <!-- MARKET VIEW -->
     <div id="marketView">
+      <!-- Live Search -->
+      <div class="relative mb-2.5">
+        <svg class="w-4 h-4 text-[#777777] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="mainSearchInput" type="text" placeholder="Поиск по названию, коллекции или #ID..." class="w-full bg-[#141414] border border-[#262626] rounded-2xl pl-10 pr-9 py-2.5 text-[16px] text-white placeholder-[#666666] focus:outline-none focus:border-white transition-colors" />
+        <button id="clearSearchBtn" onclick="clearMainSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#2a2a2a] text-[#cccccc] items-center justify-center text-[11px] font-bold">×</button>
+      </div>
+
+      <!-- Quick Collection Chips -->
+      <div id="quickChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2.5 mb-1"></div>
+
       <!-- NFT TAB CONTENT -->
       <div id="nftTabContent">
-        <!-- 2x2 Filter Grid -->
-        <div class="grid grid-cols-2 gap-2.5 mb-2.5">
-          <button onclick="openFilterModal('collection')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-left">
-            <div class="min-w-0 pr-2">
-              <div class="text-[11px] text-[#888888] leading-tight mb-0.5">Коллекции</div>
-              <div id="valCollection" class="text-[14px] font-semibold text-white truncate">Snoop Doggs</div>
-            </div>
-            <svg class="w-4 h-4 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-
-          <button onclick="openFilterModal('background')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-left">
-            <div class="min-w-0 pr-2">
+        <!-- 3-Column Filter Grid (без вкладки Коллекции) -->
+        <div class="grid grid-cols-3 gap-2 mb-2.5">
+          <button onclick="openFilterModal('background')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3 py-2.5 flex items-center justify-between text-left">
+            <div class="min-w-0 pr-1.5">
               <div class="text-[11px] text-[#888888] leading-tight mb-0.5">Фон</div>
-              <div id="valBackground" class="text-[14px] font-semibold text-white truncate">Все</div>
+              <div id="valBackground" class="text-[13px] font-semibold text-white truncate">Все</div>
             </div>
-            <svg class="w-4 h-4 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <svg class="w-3.5 h-3.5 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
-          <button onclick="openFilterModal('symbol')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-left">
-            <div class="min-w-0 pr-2">
+          <button onclick="openFilterModal('symbol')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3 py-2.5 flex items-center justify-between text-left">
+            <div class="min-w-0 pr-1.5">
               <div class="text-[11px] text-[#888888] leading-tight mb-0.5">Символ</div>
-              <div id="valSymbol" class="text-[14px] font-semibold text-white truncate">Все</div>
+              <div id="valSymbol" class="text-[13px] font-semibold text-white truncate">Все</div>
             </div>
-            <svg class="w-4 h-4 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <svg class="w-3.5 h-3.5 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
-          <button onclick="openFilterModal('model')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-left">
-            <div class="min-w-0 pr-2">
+          <button onclick="openFilterModal('model')" class="pressable bg-[#141414] border border-[#262626] rounded-2xl px-3 py-2.5 flex items-center justify-between text-left">
+            <div class="min-w-0 pr-1.5">
               <div class="text-[11px] text-[#888888] leading-tight mb-0.5">Модель</div>
-              <div id="valModel" class="text-[14px] font-semibold text-white truncate">Все</div>
+              <div id="valModel" class="text-[13px] font-semibold text-white truncate">Все</div>
             </div>
-            <svg class="w-4 h-4 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <svg class="w-3.5 h-3.5 text-[#888888] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
         </div>
 
-        <!-- Full-Width Sort Button -->
-        <button id="sortBtn" onclick="toggleSort()" class="pressable w-full bg-[#141414] border border-[#262626] rounded-2xl py-3 px-4 flex items-center justify-center gap-2 text-[14px] font-semibold text-white mb-4">
-          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h10M3 12h7M3 18h4M17 4v16m0 0l-3-3m3 3l3-3" />
-          </svg>
-          <span id="sortLabel">Сначала дешёвые</span>
-        </button>
+        <!-- Full-Width Sort & Reset Row -->
+        <div class="flex items-center gap-2 mb-4">
+          <button id="sortBtn" onclick="toggleSort()" class="pressable flex-1 bg-[#141414] border border-[#262626] rounded-2xl py-3 px-4 flex items-center justify-center gap-2 text-[14px] font-semibold text-white">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h10M3 12h7M3 18h4M17 4v16m0 0l-3-3m3 3l3-3" />
+            </svg>
+            <span id="sortLabel">Сначала дешёвые</span>
+          </button>
+          <button id="resetFiltersBtn" onclick="resetAllFilters()" class="hidden pressable bg-[#1c1c1c] border border-[#333333] rounded-2xl py-3 px-3.5 text-[13px] font-semibold text-[#e5e5e5] flex-shrink-0">
+            Сброс
+          </button>
+        </div>
 
         <!-- Section Header Row -->
         <div class="flex items-center justify-between mb-3 px-0.5">
-          <h2 id="sectionTitle" class="text-[20px] font-bold tracking-tight text-white">Snoop Doggs</h2>
-          <button onclick="copyShareLink()" class="pressable bg-white text-black rounded-full px-3.5 py-2 flex items-center gap-1.5 text-[12px] font-bold">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <rect x="9" y="9" width="13" height="13" rx="2.5" ry="2.5"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-            Скопировать ссылку
-          </button>
+          <div>
+            <h2 id="sectionTitle" class="text-[20px] font-bold tracking-tight text-white leading-tight">Snoop Doggs</h2>
+            <div id="sectionSubtitle" class="text-[12px] text-[#888888] mt-0.5">3 NFT · от 620 ₽</div>
+          </div>
+          <div id="activeFavBadge" class="hidden text-[12px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-full px-3 py-1">
+            Избранное
+          </div>
         </div>
 
         <!-- 2-Column NFT Grid -->
@@ -417,13 +491,19 @@
     </div>
   </div>
 
-  <!-- Fixed Bottom Navigation (Только Маркет) -->
-  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-[#0a0a0a] border-t border-[#222222] grid grid-cols-1 pt-2 px-4 z-40" style="padding-bottom: calc(8px + env(safe-area-inset-bottom));">
+  <!-- Fixed Bottom Navigation (Маркет + Избранное) -->
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-[#0a0a0a] border-t border-[#222222] grid grid-cols-2 pt-2 px-4 z-40" style="padding-bottom: calc(8px + env(safe-area-inset-bottom));">
     <button data-nav="market" onclick="switchBottomNav('market')" class="nav-btn active flex flex-col items-center justify-center gap-1 py-1">
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l1.5-5h15L21 9M3 9v10a2 2 0 002 2h14a2 2 0 002-2V9M3 9h18M9 13h6" />
       </svg>
       <span class="text-[11px] font-semibold">Маркет</span>
+    </button>
+    <button data-nav="favorites" onclick="switchBottomNav('favorites')" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 relative">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+      </svg>
+      <span class="text-[11px] font-semibold">Избранное <span id="navFavCount" class="text-[#888888]">(0)</span></span>
     </button>
   </nav>
 
@@ -716,6 +796,28 @@
     const NFT_ITEMS = buildNftCatalog();
 
     // App State
+    const FAV_STORAGE_KEY = 'wertixk_nft_favs_v1';
+    let savedFavs = [];
+    try {
+      savedFavs = JSON.parse(localStorage.getItem(FAV_STORAGE_KEY) || '[]');
+      if (!Array.isArray(savedFavs)) savedFavs = [];
+    } catch (e) {
+      savedFavs = [];
+    }
+
+    const QUICK_COLLECTIONS = [
+      'Все коллекции',
+      'Snoop Doggs',
+      'Plush Pepes',
+      "Durov's Caps",
+      'Chill Flames',
+      'Ion Gems',
+      'Astral Shards',
+      'Precious Peaches',
+      'Diamond Rings',
+      'Swiss Watches',
+    ];
+
     const state = {
       activeNav: 'market',
       activeTab: 'nft',
@@ -723,105 +825,125 @@
       background: 'Все',
       symbol: 'Все',
       model: 'Все',
+      search: '',
       sortMode: 'cheap', // cheap | expensive | id
       modalType: null,
       tempSelected: null,
       selectedItem: null,
+      favorites: new Set(savedFavs),
     };
 
-    function getGiftSlug(collection) {
-      const special = {
-        'Snoop Doggs': 'snoopdogg',
-        'Plush Pepes': 'plushpepe',
-        "Durov's Caps": 'durovscap',
-        'Precious Peaches': 'preciouspeach',
-        'Preciously Peaches': 'preciouspeach',
-        'Ion Gems': 'iongem',
-        'Astral Shards': 'astralshard',
-        'Perfume Bottles': 'perfumebottle',
-        'Mini Oscars': 'minioscar',
-        'Magic Potions': 'magicpotion',
-        'Loot Bags': 'lootbag',
-        'Genie Lamps': 'genielamp',
-        'Flying Brooms': 'flyingbroom',
-        'Fresh Socks': 'freshsocks',
-        'Gem Signets': 'gemsignet',
-        'Jacks-in-the-Box': 'jackinthebox',
-        'Pet Snakes': 'petsnake',
-        'Pool Floats': 'poolfloat',
-        'Heart Lockets': 'heartlocket',
-        'Spy Agarics': 'spyagaric',
-        'Eternal Candles': 'eternalcandle',
-        'B-Day Candles': 'bdaycandle',
-        'Berry Boxes': 'berrybox',
-        'Cookie Hearts': 'cookieheart',
-        'Crystal Balls': 'crystalball',
-        'Diamond Rings': 'diamondring',
-        'Easter Eggs': 'easteregg',
-        'Electric Skulls': 'electricskull',
-        'Evil Eyes': 'evileye',
-        'Ginger Cookies': 'gingercookie',
-        'Hanging Stars': 'hangingstar',
-        'Hex Pots': 'hexpot',
-        'Homemade Cakes': 'homemadecake',
-        'Hypno Lollipops': 'hypnolollipop',
-        'Jelly Bunnies': 'jellybunny',
-        'Jester Hats': 'jesterhat',
-        'Kissed Frogs': 'kissedfrog',
-        'Love Candles': 'lovecandle',
-        'Lush Bouquets': 'lushbouquet',
-        'Mad Pumpkins': 'madpumpkin',
-        'Mousse Cakes': 'moussecake',
-        'Nail Bracelets': 'nailbracelet',
-        'Neko Helmets': 'nekohelmet',
-        'Party Sparklers': 'partysparkler',
-        'Record Players': 'recordplayer',
-        'Santa Hats': 'santahat',
-        'Scared Cats': 'scaredcat',
-        'Shamrock Hats': 'shamrockhat',
-        'Skull Flowers': 'skullflower',
-        'Snow Mittens': 'snowmitten',
-        'Spiced Wines': 'spicedwine',
-        'Star Notepads': 'starnotepad',
-        'Swiss Watches': 'swisswatch',
-        'Tamagotchi Eggs': 'tamagotchiegg',
-        'Top Hats': 'tophat',
-        'Toy Bears': 'toybear',
-        'Trapped Hearts': 'trappedheart',
-        'Vintage Cigars': 'vintagecigar',
-        'Voodoo Dolls': 'voodoodoll',
-        'Winter Wreaths': 'winterwreath',
-        'Witch Hats': 'witchhat',
-        'Xmas Stockings': 'xmasstocking',
-        'Lol Pops': 'lolpop',
-        'Whip Cupcakes': 'whipcupcake',
-        'Ice Creams': 'icecream',
-        'Instant Ramens': 'instantramen',
-      };
-      if (special[collection]) return special[collection];
-      return collection.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
+    function saveFavorites() {
+      try {
+        localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(Array.from(state.favorites)));
+      } catch (e) {}
+      const cnt = document.getElementById('navFavCount');
+      if (cnt) cnt.textContent = `(${state.favorites.size})`;
+    }
+
+    function toggleFavorite(id, event) {
+      if (event) event.stopPropagation();
+      if (state.favorites.has(id)) {
+        state.favorites.delete(id);
+        showToast(`#${id} убран из избранного`);
+      } else {
+        state.favorites.add(id);
+        showToast(`#${id} добавлен в избранное`);
+      }
+      saveFavorites();
+      if (state.activeNav === 'favorites') {
+        renderNftGrid();
+      } else {
+        const btn = document.querySelector(`.fav-btn[data-fav-id="${id}"]`);
+        if (btn) btn.classList.toggle('active', state.favorites.has(id));
+      }
+    }
+
+    function renderQuickChips() {
+      const wrap = document.getElementById('quickChips');
+      if (!wrap) return;
+      wrap.innerHTML = QUICK_COLLECTIONS.map((col) => {
+        const active = state.activeNav === 'market' && state.collection === col;
+        const safeCol = col.replace(/'/g, "\\'");
+        return `<button class="chip-btn pressable ${active ? 'active' : ''}" onclick="selectQuickCollection('${safeCol}')">${col === 'Все коллекции' ? 'Все' : col}</button>`;
+      }).join('');
+    }
+
+    function selectQuickCollection(col) {
+      state.activeNav = 'market';
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.nav === 'market');
+      });
+      state.collection = col;
+      state.background = 'Все';
+      state.symbol = 'Все';
+      state.model = 'Все';
+      document.getElementById('valBackground').textContent = 'Все';
+      document.getElementById('valSymbol').textContent = 'Все';
+      document.getElementById('valModel').textContent = 'Все';
+      renderQuickChips();
+      renderNftGrid();
+    }
+
+    function clearMainSearch() {
+      state.search = '';
+      const input = document.getElementById('mainSearchInput');
+      if (input) input.value = '';
+      const btn = document.getElementById('clearSearchBtn');
+      if (btn) btn.classList.add('hidden');
+      renderNftGrid();
+    }
+
+    function resetAllFilters() {
+      state.collection = 'Все коллекции';
+      state.background = 'Все';
+      state.symbol = 'Все';
+      state.model = 'Все';
+      state.search = '';
+      const input = document.getElementById('mainSearchInput');
+      if (input) input.value = '';
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      document.getElementById('valBackground').textContent = 'Все';
+      document.getElementById('valSymbol').textContent = 'Все';
+      document.getElementById('valModel').textContent = 'Все';
+      renderQuickChips();
+      renderNftGrid();
+      showToast('Фильтры сброшены');
     }
 
     function getFallbackBadgeSvg(item) {
       const initials = item.collection
         .split(' ')
-        .map(w => w[0])
+        .map(w => w[0] || '')
         .join('')
         .slice(0, 2)
         .toUpperCase();
       return `
-        <svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
-          <defs>
-            <linearGradient id="fb_${item.id}" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
-              <stop offset="100%" stop-color="${item.accent}" stop-opacity="0.88"/>
-            </linearGradient>
-          </defs>
-          <rect width="120" height="120" fill="url(#fb_${item.id})"/>
-          <polygon points="60,20 94,40 94,80 60,100 26,80 26,40" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.65)" stroke-width="2.5"/>
-          <text x="60" y="68" text-anchor="middle" fill="#ffffff" font-size="28" font-weight="800" font-family="Inter, sans-serif">${initials}</text>
+        <svg viewBox="0 0 120 120" class="w-full h-full">
+          <circle cx="60" cy="60" r="34" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
+          <text x="60" y="66" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="22" font-weight="800">${initials}</text>
         </svg>
       `;
+    }
+
+    function getGiftSlug(collection) {
+      if (!collection) return 'gift';
+      const customSlugs = {
+        'Snoop Doggs': 'snoopdogg',
+        "Durov's Caps": 'durovscap',
+        'Jacks-in-the-Box': 'jackinthebox',
+        'Preciously Peaches': 'preciouspeach',
+      };
+      if (customSlugs[collection]) return customSlugs[collection];
+      let slug = String(collection)
+        .toLowerCase()
+        .replace(/'s\b/g, 's')
+        .replace(/[^a-z0-9]/g, '');
+      if (slug.endsWith('s') && !slug.endsWith('ss')) {
+        slug = slug.slice(0, -1);
+      }
+      return slug || 'gift';
     }
 
     function getAnimatedModelSvg(item, enableLottie = false) {
@@ -841,7 +963,7 @@
     let isScrolling = false;
     let scrollPauseTimer = null;
     const lottieDataCache = new Map();
-    const MAX_PLAYING_IN_GRID = 2;
+    const MAX_PLAYING_IN_GRID = 6;
 
     // Снижаем качество рендера Lottie для плавных 60-120 FPS на телефонах
     if (typeof lottie !== 'undefined' && typeof lottie.setQuality === 'function') {
@@ -878,7 +1000,7 @@
       scrollPauseTimer = setTimeout(() => {
         isScrolling = false;
         syncPlayingGridAnimations();
-      }, 180);
+      }, 250);
     }, { passive: true });
 
     function clearModalLottie() {
@@ -901,15 +1023,23 @@
 
     function loadFallbackGiftImage(box, slug, id) {
       if (!box) return;
+      const altSlug = slug.endsWith('s') ? slug.slice(0, -1) : `${slug}s`;
+      const imgUrls = [
+        `https://nft.fragment.com/gift/${slug}-${id}.medium.jpg`,
+        `https://nft.fragment.com/gift/${slug}-1.medium.jpg`,
+        `https://nft.fragment.com/gift/${altSlug}-1.medium.jpg`,
+        `https://nft.fragment.com/gift/${altSlug}-2.medium.jpg`,
+      ];
+      let attempt = 0;
       const img = document.createElement('img');
       img.loading = 'lazy';
       img.decoding = 'async';
       img.className = 'w-full h-full object-cover';
-      img.src = `https://nft.fragment.com/gift/${slug}-${id}.medium.jpg`;
+      img.src = imgUrls[0];
       img.onerror = () => {
-        if (!img.dataset.triedFirst) {
-          img.dataset.triedFirst = '1';
-          img.src = `https://nft.fragment.com/gift/${slug}-1.medium.jpg`;
+        attempt++;
+        if (attempt < imgUrls.length) {
+          img.src = imgUrls[attempt];
         }
       };
       img.onload = () => {
@@ -958,8 +1088,11 @@
           `https://nft.fragment.com/gift/${slug}-1.lottie.json`,
           `https://nft.fragment.com/gift/${slug}-2.lottie.json`,
           `https://nft.fragment.com/gift/${slug}-3.lottie.json`,
+          `https://nft.fragment.com/gift/${slug}-10.lottie.json`,
+          `https://nft.fragment.com/gift/${slug}-100.lottie.json`,
           `https://nft.fragment.com/gift/${altSlug}-1.lottie.json`,
           `https://nft.fragment.com/gift/${altSlug}-2.lottie.json`,
+          `https://nft.fragment.com/gift/${altSlug}-10.lottie.json`,
         ];
 
         const mountLottie = (rawData, useClean = true) => {
@@ -978,7 +1111,10 @@
                 hideOnTransparent: true,
               },
             });
-            anim.setSpeed(isModal ? 1.0 : 0.85);
+            if (typeof anim.setSubframe === 'function') {
+              try { anim.setSubframe(false); } catch (e) {}
+            }
+            anim.setSpeed(isModal ? 1.0 : 0.75);
             anim._isVisible = true;
             wrap._lottieAnim = anim;
             if (isModal) {
@@ -1063,38 +1199,93 @@
     function renderNftGrid() {
       const grid = document.getElementById('nftGrid');
       const titleEl = document.getElementById('sectionTitle');
-      if (titleEl) titleEl.textContent = state.collection;
+      const subtitleEl = document.getElementById('sectionSubtitle');
+      const headerStats = document.getElementById('headerStats');
+      const favBadge = document.getElementById('activeFavBadge');
+      const resetBtn = document.getElementById('resetFiltersBtn');
       if (!grid) return;
 
       clear3DScenes();
 
-      let list = NFT_ITEMS.filter(item => item.collection === state.collection);
-      if (state.background !== 'Все') list = list.filter(item => item.bgName === state.background);
-      if (state.symbol !== 'Все') list = list.filter(item => item.symbol === state.symbol);
-      if (state.model !== 'Все') list = list.filter(item => item.model === state.model);
+      const isFavView = state.activeNav === 'favorites';
+      if (favBadge) favBadge.classList.toggle('hidden', !isFavView);
+
+      let list = isFavView
+        ? NFT_ITEMS.filter(item => state.favorites.has(item.id))
+        : (state.collection === 'Все коллекции'
+            ? [...NFT_ITEMS]
+            : NFT_ITEMS.filter(item => item.collection === state.collection));
+
+      if (!isFavView) {
+        if (state.background !== 'Все') list = list.filter(item => item.bgName === state.background);
+        if (state.symbol !== 'Все') list = list.filter(item => item.symbol === state.symbol);
+        if (state.model !== 'Все') list = list.filter(item => item.model === state.model);
+      }
+
+      const q = (state.search || '').trim().toLowerCase().replace(/^#/, '');
+      if (q) {
+        list = list.filter(item =>
+          item.name.toLowerCase().includes(q) ||
+          item.collection.toLowerCase().includes(q) ||
+          String(item.id).includes(q)
+        );
+      }
 
       if (state.sortMode === 'cheap') list.sort((a, b) => a.price - b.price);
       if (state.sortMode === 'expensive') list.sort((a, b) => b.price - a.price);
       if (state.sortMode === 'id') list.sort((a, b) => a.id - b.id);
 
+      const hasFilters = state.background !== 'Все' || state.symbol !== 'Все' || state.model !== 'Все' || !!q;
+      if (resetBtn) resetBtn.classList.toggle('hidden', !hasFilters);
+
+      if (titleEl) {
+        titleEl.textContent = isFavView
+          ? 'Избранное'
+          : (state.collection === 'Все коллекции' ? 'Весь каталог' : state.collection);
+      }
+
+      if (subtitleEl) {
+        if (list.length) {
+          const minPrice = Math.min(...list.map(i => i.price));
+          subtitleEl.textContent = `${list.length} NFT · от ${formatPrice(minPrice)}`;
+        } else {
+          subtitleEl.textContent = '0 NFT';
+        }
+      }
+
+      if (headerStats) {
+        headerStats.textContent = `${COLLECTIONS.length} коллекций · ${NFT_ITEMS.length} NFT`;
+      }
+
       if (!list.length) {
-        grid.innerHTML = `<div class="col-span-2 text-center py-10 text-[#888888] text-[14px]">По выбранным фильтрам ничего не найдено</div>`;
+        grid.innerHTML = isFavView
+          ? `<div class="col-span-2 text-center py-12 px-4 text-[#888888] text-[14px]">В избранном пока пусто. Нажмите на ♥ на любой карточке NFT.</div>`
+          : `<div class="col-span-2 text-center py-12 px-4 text-[#888888] text-[14px]">По выбранным фильтрам ничего не найдено</div>`;
         return;
       }
 
-      grid.innerHTML = list.map((item) => `
+      grid.innerHTML = list.map((item) => {
+        const isFav = state.favorites.has(item.id);
+        return `
         <div class="nft-card flex flex-col">
           <div class="nft-preview mb-2 cursor-pointer" style="background: ${item.bgGradient};" onclick="openBuyModal(${item.id})">
             <div class="nft-id-badge">#${item.id}</div>
+            <button class="fav-btn ${isFav ? 'active' : ''}" data-fav-id="${item.id}" onclick="toggleFavorite(${item.id}, event)" aria-label="В избранное">
+              <svg class="w-4 h-4" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+            </button>
             ${getPatternSvg(item.patternType)}
             ${getAnimatedModelSvg(item, true)}
           </div>
-          <div class="text-[14px] font-bold text-white mb-2 px-0.5 truncate">${item.name}</div>
+          <div class="text-[14px] font-bold text-white leading-tight px-0.5 truncate">${item.name}</div>
+          <div class="text-[11px] text-[#888888] mb-2 px-0.5 truncate">${item.model} · ${item.bgName}</div>
           <button onclick="openBuyModal(${item.id})" class="pressable w-full bg-white text-black font-extrabold text-[14px] py-2.5 rounded-2xl">
             ${formatPrice(item.price)}
           </button>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       requestAnimationFrame(() => init3DModels(grid));
     }
@@ -1108,7 +1299,9 @@
     };
 
     function getFilteredItemsForOptions(excludeType) {
-      let list = NFT_ITEMS.filter(item => item.collection === state.collection);
+      let list = state.collection === 'Все коллекции'
+        ? [...NFT_ITEMS]
+        : NFT_ITEMS.filter(item => item.collection === state.collection);
       if (excludeType !== 'background' && state.background !== 'Все') {
         list = list.filter(item => item.bgName === state.background);
       }
@@ -1122,7 +1315,18 @@
     }
 
     function getFilterItems(type) {
-      if (type === 'collection') return COLLECTIONS;
+      if (type === 'collection') {
+        return [
+          {
+            name: 'Все коллекции',
+            floor: formatPrice(Math.min(...NFT_ITEMS.map(i => i.price))),
+            count: String(NFT_ITEMS.length),
+            color: '#2a2a2a',
+            badge: 'ALL',
+          },
+          ...COLLECTIONS,
+        ];
+      }
 
       const availableItems = getFilteredItemsForOptions(type);
       const countMap = new Map();
@@ -1235,7 +1439,20 @@
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.nav === nav);
       });
+      renderQuickChips();
+      renderNftGrid();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+
+    document.getElementById('mainSearchInput').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !state.search);
+        clearBtn.classList.toggle('flex', !!state.search);
+      }
+      renderNftGrid();
+    });
 
     document.getElementById('filterSearchInput').addEventListener('input', (e) => {
       renderFilterOptions(e.target.value);
@@ -1248,7 +1465,6 @@
       }
       state[state.modalType] = state.tempSelected;
       if (state.modalType === 'collection') {
-        document.getElementById('valCollection').textContent = state.collection;
         // Сбрасываем вложенные фильтры при смене коллекции
         state.background = 'Все';
         state.symbol = 'Все';
@@ -1256,6 +1472,7 @@
         document.getElementById('valBackground').textContent = 'Все';
         document.getElementById('valSymbol').textContent = 'Все';
         document.getElementById('valModel').textContent = 'Все';
+        renderQuickChips();
       }
       if (state.modalType === 'background') document.getElementById('valBackground').textContent = state.background;
       if (state.modalType === 'symbol') document.getElementById('valSymbol').textContent = state.symbol;
@@ -1331,6 +1548,8 @@
     }
 
     // Initial Render
+    saveFavorites();
+    renderQuickChips();
     renderNftGrid();
   </script>
 </body>
